@@ -10,9 +10,8 @@ from flask import Flask, g, jsonify, request, session
 
 app = Flask(__name__)
 
-# FLAW 3 (A02/A05): hardcoded secret in source (FAKE test value, used for the rotation demo)
-app.secret_key = "REMOVED"
-GITHUB_TOKEN = "REMOVED"  # FAKE, for gitleaks demo
+# FIX 3: secret injected at runtime (k8s Secret -> env); refuse to start without it
+app.secret_key = os.environ["SECRET_KEY"]
 
 DB = os.environ.get("DB_PATH", "/tmp/helpdesk.db")
 
