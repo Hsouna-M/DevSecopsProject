@@ -5,7 +5,7 @@ jobs:
   security:            # BLOCKING security stage (policy: docs/security-policy.md)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with: { fetch-depth: 0 }
       - name: Secrets (gitleaks, full history)
         run: |
@@ -18,7 +18,7 @@ jobs:
         run: |
           docker run --rm -v "$PWD:/src" -w /src aquasec/trivy:0.57.1 fs \
             --scanners vuln,misconfig --severity HIGH,CRITICAL --exit-code 1 \
-            --ignorefile .trivyignore .
+            --ignorefile .trivyignore --skip-dirs demo .
       - name: Build image
         run: docker build -t helpdesk:${{ github.sha }} .
       - name: Image scan (trivy)
@@ -31,7 +31,7 @@ jobs:
     needs: security
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - uses: helm/kind-action@v1
       - name: Build + load image, deploy hardened manifests
         run: |
@@ -43,7 +43,7 @@ jobs:
           kubectl -n helpdesk rollout status deploy/helpdesk --timeout=120s
       - name: Admission control rejects non-hardened pod
         run: |
-          if kubectl apply -f k8s/bad-pod.yaml; then echo "FAIL: bad pod admitted"; exit 1; else echo "OK: rejected"; fi
+          if kubectl apply -f demo/bad-pod.yaml; then echo "FAIL: bad pod admitted"; exit 1; else echo "OK: rejected"; fi
       - name: Port-forward + authenticated session
         run: |
           kubectl -n helpdesk port-forward svc/helpdesk 8080:8080 &
