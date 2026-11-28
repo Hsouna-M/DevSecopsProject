@@ -7,7 +7,7 @@ Ticketing app (Flask + SQLite), secured across its lifecycle. See `docs/report.m
 | `app/` | Application |
 | `Dockerfile` | Multi-stage, non-root image |
 | `.github/workflows/ci.yml` | Blocking security stage, then deploy to kind and DAST |
-| `k8s/` | Hardened manifests (PSA restricted, NetworkPolicy), `bad-pod.yaml` for the admission demo |
+| `k8s/` | Hardened manifests (PSA restricted, NetworkPolicy), `demo/bad-pod.yaml` (intentionally non-compliant, excluded from the IaC scan) for the admission demo |
 | `detect/` | Log detection and dynamic checks |
 | `docs/` | Report, blocking policy, incident response plan |
 
