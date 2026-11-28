@@ -73,10 +73,9 @@ def health():
 def login():
     u = request.form.get("username", "")
     p = request.form.get("password", "")
-    # FLAW 1 (A03 Injection): string-concatenated SQL
-    q = f"SELECT * FROM users WHERE username='{u}' AND password='{p}'"
+    # FIX 1: parameterized query
     try:
-        row = db().execute(q).fetchone()
+        row = db().execute("SELECT * FROM users WHERE username=? AND password=?", (u, p)).fetchone()
     except sqlite3.Error as e:
         log("sql_error", detail=str(e))
         return jsonify(error="db error"), 500
@@ -112,9 +111,9 @@ def search():
     if "uid" not in session:
         return jsonify(error="auth required"), 401
     term = request.args.get("q", "")
-    # FLAW 1b (A03): injection in search too
+    # FIX 1b: parameterized query
     rows = db().execute(
-        f"SELECT id,title FROM tickets WHERE owner_id={session['uid']} AND title LIKE '%{term}%'").fetchall()
+        "SELECT id,title FROM tickets WHERE owner_id=? AND title LIKE ?", (session["uid"], f"%{term}%")).fetchall()
     return jsonify([dict(r) for r in rows])
 
 
