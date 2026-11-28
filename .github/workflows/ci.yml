@@ -33,6 +33,8 @@ jobs:
     steps:
       - uses: actions/checkout@v5
       - uses: helm/kind-action@v1
+        with:
+          cluster_name: kind
       - name: Build + load image, deploy hardened manifests
         run: |
           docker build -t helpdesk:ci .
