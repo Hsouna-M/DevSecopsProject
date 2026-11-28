@@ -13,7 +13,7 @@ for line in sys.stdin:
     except ValueError:
         continue
     blob = json.dumps(e)
-    if e.get("event") == "sql_error" or (e.get("event") in ("login_failed",) and SQLI.search(e.get("username", ""))):
+    if e.get("event") == "sql_error" or (e.get("event") in ("login_failed", "login_ok") and SQLI.search(e.get("username", ""))):
         print(f"ALERT sqli-attempt request_id={e.get('request_id')} -> run docs/IR-plan.md")
     if e.get("event") == "login_failed":
         fails[e.get("request_id")] += 1
