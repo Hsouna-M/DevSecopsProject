@@ -15,23 +15,17 @@ jobs:
           pip install semgrep
           semgrep scan --config p/python --config p/owasp-top-ten --error --severity ERROR app/
       - name: Dependencies + IaC (trivy)
-        uses: aquasecurity/trivy-action@0.28.0
-        with:
-          scan-type: fs
-          scanners: vuln,misconfig
-          severity: HIGH,CRITICAL
-          exit-code: 1
-          trivyignores: .trivyignore
+        run: |
+          docker run --rm -v "$PWD:/src" -w /src aquasec/trivy:0.57.1 fs \
+            --scanners vuln,misconfig --severity HIGH,CRITICAL --exit-code 1 \
+            --ignorefile .trivyignore .
       - name: Build image
         run: docker build -t helpdesk:${{ github.sha }} .
       - name: Image scan (trivy)
-        uses: aquasecurity/trivy-action@0.28.0
-        with:
-          image-ref: helpdesk:${{ github.sha }}
-          severity: HIGH,CRITICAL
-          ignore-unfixed: true
-          exit-code: 1
-          trivyignores: .trivyignore
+        run: |
+          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v "$PWD:/src" aquasec/trivy:0.57.1 image \
+            --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 \
+            --ignorefile /src/.trivyignore helpdesk:${{ github.sha }}
 
   deploy-and-dast:
     needs: security
