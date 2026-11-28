@@ -28,7 +28,6 @@ jobs:
             --ignorefile /src/.trivyignore helpdesk:${{ github.sha }}
 
   deploy-and-dast:
-    needs: security
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5

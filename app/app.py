@@ -10,8 +10,9 @@ from flask import Flask, g, jsonify, request, session
 
 app = Flask(__name__)
 
-# FIX 3: secret injected at runtime (k8s Secret -> env); refuse to start without it
-app.secret_key = os.environ["SECRET_KEY"]
+# FLAW 3 (A02/A05): hardcoded secret in source (FAKE test value, used for the rotation demo)
+app.secret_key = os.environ.get("SECRET_KEY", "dev")
+GITHUB_TOKEN = "REMOVED"  # FAKE, for gitleaks demo
 
 DB = os.environ.get("DB_PATH", "/tmp/helpdesk.db")
 
@@ -72,9 +73,10 @@ def health():
 def login():
     u = request.form.get("username", "")
     p = request.form.get("password", "")
-    # FIX 1: parameterized query
+    # FLAW 1 (A03 Injection): string-concatenated SQL
+    q = f"SELECT * FROM users WHERE username='{u}' AND password='{p}'"
     try:
-        row = db().execute("SELECT * FROM users WHERE username=? AND password=?", (u, p)).fetchone()
+        row = db().execute(q).fetchone()
     except sqlite3.Error as e:
         log("sql_error", detail=str(e))
         return jsonify(error="db error"), 500
@@ -98,9 +100,8 @@ def my_tickets():
 def ticket(tid):
     if "uid" not in session:
         return jsonify(error="auth required"), 401
-    # FIX 2: ownership check (admin may read all)
-    row = db().execute("SELECT * FROM tickets WHERE id=? AND (owner_id=? OR ?='admin')",
-                       (tid, session["uid"], session.get("role"))).fetchone()
+    # FLAW 2 (A01 Broken Access Control / IDOR): no ownership check
+    row = db().execute("SELECT * FROM tickets WHERE id=?", (tid,)).fetchone()
     if not row:
         return jsonify(error="not found"), 404
     return jsonify(dict(row))
@@ -113,7 +114,7 @@ def search():
     term = request.args.get("q", "")
     # FLAW 1b (A03): injection in search too
     rows = db().execute(
-        "SELECT id,title FROM tickets WHERE owner_id=? AND title LIKE ?", (session["uid"], f"%{term}%")).fetchall()
+        f"SELECT id,title FROM tickets WHERE owner_id={session['uid']} AND title LIKE '%{term}%'").fetchall()
     return jsonify([dict(r) for r in rows])
 
 
