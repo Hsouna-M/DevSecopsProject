@@ -99,8 +99,9 @@ def my_tickets():
 def ticket(tid):
     if "uid" not in session:
         return jsonify(error="auth required"), 401
-    # FLAW 2 (A01 Broken Access Control / IDOR): no ownership check
-    row = db().execute("SELECT * FROM tickets WHERE id=?", (tid,)).fetchone()
+    # FIX 2: ownership check (admin may read all)
+    row = db().execute("SELECT * FROM tickets WHERE id=? AND (owner_id=? OR ?='admin')",
+                       (tid, session["uid"], session.get("role"))).fetchone()
     if not row:
         return jsonify(error="not found"), 404
     return jsonify(dict(row))
@@ -111,7 +112,7 @@ def search():
     if "uid" not in session:
         return jsonify(error="auth required"), 401
     term = request.args.get("q", "")
-    # FIX 1b: parameterized query
+    # FLAW 1b (A03): injection in search too
     rows = db().execute(
         "SELECT id,title FROM tickets WHERE owner_id=? AND title LIKE ?", (session["uid"], f"%{term}%")).fetchall()
     return jsonify([dict(r) for r in rows])
