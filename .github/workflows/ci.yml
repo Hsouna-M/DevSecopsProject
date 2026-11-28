@@ -1,0 +1,69 @@
+name: ci
+on: [push, pull_request]
+
+jobs:
+  security:            # BLOCKING security stage (policy: docs/security-policy.md)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - name: Secrets (gitleaks, full history)
+        run: |
+          docker run --rm -v "$PWD:/repo" zricethezav/gitleaks:latest detect --source /repo --log-opts="--all" --redact -v
+      - name: SAST (semgrep)
+        run: |
+          pip install semgrep
+          semgrep scan --config p/python --config p/owasp-top-ten --error --severity ERROR app/
+      - name: Dependencies + IaC (trivy)
+        uses: aquasecurity/trivy-action@0.28.0
+        with:
+          scan-type: fs
+          scanners: vuln,misconfig
+          severity: HIGH,CRITICAL
+          exit-code: 1
+          trivyignores: .trivyignore
+      - name: Build image
+        run: docker build -t helpdesk:${{ github.sha }} .
+      - name: Image scan (trivy)
+        uses: aquasecurity/trivy-action@0.28.0
+        with:
+          image-ref: helpdesk:${{ github.sha }}
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: 1
+          trivyignores: .trivyignore
+
+  deploy-and-dast:
+    needs: security
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: helm/kind-action@v1
+      - name: Build + load image, deploy hardened manifests
+        run: |
+          docker build -t helpdesk:ci .
+          kind load docker-image helpdesk:ci
+          kubectl apply -f k8s/namespace.yaml
+          sed 's#helpdesk:local#helpdesk:ci#' k8s/app.yaml | kubectl apply -f -
+          kubectl apply -f k8s/networkpolicy.yaml
+          kubectl -n helpdesk rollout status deploy/helpdesk --timeout=120s
+      - name: Admission control rejects non-hardened pod
+        run: |
+          if kubectl apply -f k8s/bad-pod.yaml; then echo "FAIL: bad pod admitted"; exit 1; else echo "OK: rejected"; fi
+      - name: Port-forward + authenticated session
+        run: |
+          kubectl -n helpdesk port-forward svc/helpdesk 8080:8080 &
+          sleep 5
+          curl -s -c cj.txt -d 'username=alice&password=alice123' localhost:8080/login
+          echo "COOKIE=$(grep session cj.txt | awk '{print $7}')" >> $GITHUB_ENV
+      - name: ZAP authenticated scan
+        run: |
+          mkdir -p zap && chmod 777 zap
+          docker run --network host -v "$PWD/zap:/zap/wrk" -t ghcr.io/zaproxy/zaproxy:stable \
+            zap-baseline.py -t http://localhost:8080 -r zap-report.html -I \
+            -z "-config replacer.full_list(0).description=auth -config replacer.full_list(0).enabled=true -config replacer.full_list(0).matchtype=REQ_HEADER -config replacer.full_list(0).matchstr=Cookie -config replacer.full_list(0).replacement=session=$COOKIE"
+      - name: Targeted dynamic checks (fail if flaws still exploitable)
+        run: bash detect/dast-checks.sh http://localhost:8080
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: zap-report, path: zap/ }
