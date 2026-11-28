@@ -1,0 +1,9 @@
+# Intentionally non-compliant: must be REJECTED by Pod Security Admission (restricted)
+apiVersion: v1
+kind: Pod
+metadata: { name: bad-pod, namespace: helpdesk }
+spec:
+  containers:
+    - name: bad
+      image: nginx
+      securityContext: { privileged: true, runAsUser: 0 }
