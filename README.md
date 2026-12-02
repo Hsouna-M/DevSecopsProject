@@ -2,7 +2,7 @@
 
 HelpDesk is a ticketing API (Flask + SQLite) with two roles (`user`, `admin`) and tickets that hold personal data. It started with five intentional flaws. Each one is fixed in its own commit, and a blocking CI pipeline, a hardened Kubernetes deployment and log-based detection check the fixes. The security report is delivered separately as a PDF.
 
-> The app is intentionally vulnerable at commit `bd26715`. Run attacks only against your own instance.
+> The app is intentionally vulnerable at commit `fc049d8`. Run attacks only against your own instance.
 
 ## Layout
 
