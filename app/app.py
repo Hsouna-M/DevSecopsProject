@@ -111,7 +111,7 @@ def search():
     if "uid" not in session:
         return jsonify(error="auth required"), 401
     term = request.args.get("q", "")
-    # FLAW 1b (A03): injection in search too
+    # FIX 1b: parameterized search
     rows = db().execute(
         "SELECT id,title FROM tickets WHERE owner_id=? AND title LIKE ?", (session["uid"], f"%{term}%")).fetchall()
     return jsonify([dict(r) for r in rows])

@@ -2,7 +2,7 @@ name: ci
 on: [push, pull_request]
 
 jobs:
-  security:            # BLOCKING security stage (policy: docs/security-policy.md)
+  security:            # BLOCKING security stage (policy: policy/security-policy.md)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
